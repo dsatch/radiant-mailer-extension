@@ -1,5 +1,4 @@
-.svn
+/.bundle/
+/vendor/bundle/
+/pkg/
 .DS_Store
-coverage
-rdoc
-pkg

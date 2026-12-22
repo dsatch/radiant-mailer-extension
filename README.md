@@ -1,8 +1,15 @@
-# Mailer Extension for Radiant
+# Mailer
 
-[![Build Status](https://secure.travis-ci.org/radiant/radiant-mailer-extension.png)](http://travis-ci.org/radiant/radiant-mailer-extension)
+Contact and other forms on [Radiant CMS](https://github.com/radiant/radiant)
+pages that send an email. This is
+[radiant-mailer-extension](https://github.com/radiant/radiant-mailer-extension)
+1.0.6 for Radiant on Rails 8, as the gem `radiant_mailer`. The old code is in
+`legacy/`.
 
-The Mailer extension enables form mail on a page.
+    gem "radiant_mailer", github: "dsatch/radiant-mailer-extension", branch: "rails8"
+
+It has no tables of its own. Email is sent with the site's Action Mailer
+settings.
 
 ## Usage
 
@@ -20,18 +27,17 @@ The following tags are available to help you build the form:
 
     <r:mailer:form name=""> ... </r:mailer:form>
     <r:mailer:text name="" />
-    <r:mailer:password name="" />
-    <r:mailer:reset name="" />
     <r:mailer:checkbox name="" />
     <r:mailer:radio name="" />
     <r:mailer:file name="" />
+    <r:mailer:date name="" /> (also datetime, datetime-local, email, hidden,
+      month, number, range, tel, time, url and week)
     <r:mailer:radiogroup name=""> ... </r:mailer:radiogroup>
     <r:mailer:select name=""> ... </r:mailer:select>
     <r:mailer:date_select name=""/>
     <r:mailer:textarea name=""> ... </r:mailer:textarea>
     <r:mailer:option name="" />
     <r:mailer:submit name="" />
-    <r:mailer:image name="" />
     <r:mailer:submit_placeholder />
 
 When processing the form (in email and email_html), the following tags are
@@ -198,43 +204,59 @@ Sometimes, rather than explicitly configuring the recipients and such in the mai
 
 Then you just have to add that field to your mailer form and you're all set.
 
-This is supported for the from (from_field), recipients (recipients_field) and reply_to (reply_to_field) properties.
+This is supported for the from (from_field), recipients (recipients_field), cc (cc_field) and reply_to (reply_to_field) properties.
 
-## Enabling action_mailer
+**Take care with `recipients_field` and `cc_field`:** anyone can post any address in that field, so your site would send their message to whoever they choose.
 
-In environment.rb you'll probably need to change:
+### Where forms are sent
 
-    config.frameworks -= [ :action_mailer ]
-
-to:
-
-    config.frameworks -= []
-
-## Updating from the older mailer extension
-
-If you get this error "The single-table inheritance mechanism failed to locate the subclass: 'MailerPage'.", run `rake:radiant:extensions:mailer:migrate`. This will change all pages with a MailerPage classname into regular pages. Second, your 'config' page part has to be renamed to 'mailer', and the first two YAML levels should be deleted (see instructions above).
-
-If you are getting a stack level too deep error, it may be caused by using `<r:mailer:get />` in your 'mailer' part. Use the from_field or other options to get to the email adress that was posted (see User-provided configuration).
+A form is posted to `/pages/<page number>/mail`. With the Radiant setting
+`mailer.post_to_page?` on, it's posted to the page's own address instead.
 
 ## Caveats
 
-Relative urls will almost certainly not work if the mailer fails validation. Solution? Only use absolute urls.
+* Unless the field checks are in the "mailer" part, they're in the form,
+  where a visitor can change them.
+* Anyone who can see the page can send the form. There's no limit on how
+  often, and no CAPTCHA (`process_mail` is there to add one).
+* All the recipients are on one email, and see each other's addresses. It
+  isn't a mailing list.
 
-Unless you set up the field validations in the "mailer" part, validation will be implemented via easily spoofable HTML attributes. Think of them of more like guidelines in that case.
+## Changes from the old extension
 
-## Initial History
+Pages' tags and settings are the same, and a page's form needs no changes.
 
-Created by: M@ McCray - mattmccray.com
-  Version: 0.2.1
-  Contact: mmccray@elucidata.net
+Security:
 
-Ported to 'mental' by: Sean Cribbs - seancribbs.com
-  Version: 0.1
-  Contact: seancribbs@gmail.com
+* A form can't be used to see a page. The old address showed any page by its
+  number when the email wasn't sent, including drafts and members-only pages.
+* What a visitor sends is escaped in pages and in the HTML email; the plain
+  email has it as typed. The old tags put it in as it was.
+* Addresses must be on one line, so a form can't add headers to the email.
+* The "mailer" part is read as plain YAML, which can't create Ruby objects.
+* A pattern posted by a visitor has a second to match, and one that isn't
+  valid is an error on the field, not an error page.
 
-Seriously restructured by: Nathaniel Talbott - terralien.com
-  Version: 0.2
-  Contact: nathaniel@terralien.com
-  Work sponsored by: Ignite Social Media, http://ignitesocialmedia.com/
+Fixes:
 
-## [Contributors](https://github.com/radiant/radiant-mailer-extension/graphs/contributors)
+* `max_filesize`, the setting this README always gave, works. The old code
+  read only `filesize_limit`, which works too.
+* When an email can't be sent, `r:mailer:if_error` shows why. It showed
+  nothing.
+* Recipients in the settings can be one address, or several with commas.
+* A plain and an HTML version are sent as two versions of one email, not one
+  after the other.
+* `r:mailer` in the "mailer" part, or a part that can't be read, gives
+  "Mailer config is invalid" instead of an error page.
+
+For developers: `Mail` is `RadiantMailer::FormMail`, since the mail library
+now has that name, `send` is `deliver`, and `Mailer` is
+`RadiantMailer::FormMailer`.
+
+The old migration, for pages from before 2009 with the class `MailerPage`,
+isn't included.
+
+## Tests
+
+    bundle install
+    bundle exec rake
