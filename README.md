@@ -243,6 +243,9 @@ Fixes:
   read only `filesize_limit`, which works too.
 * When an email can't be sent, `r:mailer:if_error` shows why. It showed
   nothing.
+* When a form is shown again because of an error, each `r:mailer:radio` keeps
+  its own value, and the one chosen stays chosen. They were all given the
+  value chosen, so another choice couldn't be sent.
 * Recipients in the settings can be one address, or several with commas.
 * A plain and an HTML version are sent as two versions of one email, not one
   after the other.

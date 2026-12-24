@@ -155,8 +155,7 @@ module RadiantMailer
         * others such as @class@, @id@, @placeholder@ and @size@ are passed on to the field
 
         If the form is shown again because of an error, a text field has what the visitor
-        entered. For a question with radio buttons use @<r:mailer:radiogroup>@, which keeps
-        their choice.
+        entered, and the radio button they chose is still chosen.
 
         *Usage:*
 
@@ -164,7 +163,16 @@ module RadiantMailer
       }
       tag "mailer:#{type}" do |tag|
         raise_error_if_name_missing "mailer:#{type}", tag.attr
-        value = (prior_value(tag) || tag.attr['value'])
+        value = tag.attr['value']
+        if (sent = prior_value(tag))
+          # Each radio button keeps its own value, and the one chosen is
+          # checked. (The old tag gave them all the value chosen.)
+          if type == "radio"
+            tag.attr['checked'] = ("checked" if sent == ERB::Util.html_escape_once(value.to_s))
+          else
+            value = sent
+          end
+        end
         result = [%(<input type="#{type}" value="#{value}" #{mailer_attrs(tag)} />)]
         add_required(result, tag)
       end

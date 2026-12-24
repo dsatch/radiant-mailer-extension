@@ -75,6 +75,18 @@ class TagsTest < ActiveSupport::TestCase
     assert_renders '<input type="radio" value="bar" id="foobar" name="mailer[foo]" /><input type="radio" value="baz" checked="checked" id="foobaz" name="mailer[foo]" />', radio
   end
 
+  test "radio buttons keep their own values when the form is shown again" do
+    radio = '<r:mailer:radio name="foo" value="Red" checked="checked" /><r:mailer:radio name="foo" value="Black & white" />'
+    assert_equal [["Red", true], ["Black & white", false]], buttons(radio)
+    posted("other" => "x")
+    assert_equal [["Red", true], ["Black & white", false]], buttons(radio)
+    posted("foo" => "Black & white")
+    assert_equal [["Red", false], ["Black & white", true]], buttons(radio)
+    assert_equal [["Black & white", true]], buttons('<r:mailer:radio name="foo" value="Black &amp; white" />')
+  end
+
+  def buttons(text) = Nokogiri::HTML5.fragment(render(text)).css("input").map { [_1["value"], _1.key?("checked")] }
+
   test "dates" do
     html = Nokogiri::HTML5.fragment(render('<r:mailer:date_select name="foo" order="day,year,month" include_blank="true" start_year="2001" end_year="2002" />'))
     assert_equal ["mailer[foo(3i)]", "mailer[foo(1i)]", "mailer[foo(2i)]"], html.css("select").map { _1["name"] }
