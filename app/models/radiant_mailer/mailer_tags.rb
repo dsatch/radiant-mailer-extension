@@ -155,7 +155,7 @@ module RadiantMailer
         * others such as @class@, @id@, @placeholder@ and @size@ are passed on to the field
 
         If the form is shown again because of an error, a text field has what the visitor
-        entered, and the radio button they chose is still chosen.
+        entered, and the radio buttons and checkboxes they chose are still chosen.
 
         *Usage:*
 
@@ -164,7 +164,9 @@ module RadiantMailer
       tag "mailer:#{type}" do |tag|
         raise_error_if_name_missing "mailer:#{type}", tag.attr
         value = tag.attr['value']
-        if (sent = prior_value(tag))
+        if type == "checkbox"
+          tag.attr['checked'] = ("checked" if ticked?(tag, value)) if form_sent?(tag)
+        elsif (sent = prior_value(tag))
           # Each radio button keeps its own value, and the one chosen is
           # checked. (The old tag gave them all the value chosen.)
           if type == "radio"
@@ -473,6 +475,16 @@ module RadiantMailer
       else
         nil
       end
+    end
+
+    # Whether the page is being shown again with what a visitor sent.
+    def form_sent?(tag) = tag.locals.page.last_mail&.data.present?
+
+    # Whether the visitor ticked a checkbox: one that isn't ticked isn't
+    # sent. Several can share a name ending in "][", which makes a list.
+    def ticked?(tag, value)
+      sent = tag.locals.page.last_mail.data[tag.attr['name'].delete_suffix("][")]
+      Array(sent).any? { h(_1) == ERB::Util.html_escape_once(value.to_s) }
     end
 
     def mailer_attrs(tag, extras={})

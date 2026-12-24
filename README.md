@@ -245,7 +245,8 @@ Fixes:
   nothing.
 * When a form is shown again because of an error, each `r:mailer:radio` keeps
   its own value, and the one chosen stays chosen. They were all given the
-  value chosen, so another choice couldn't be sent.
+  value chosen, so another choice couldn't be sent. Each `r:mailer:checkbox`
+  keeps its tick, which was lost.
 * Recipients in the settings can be one address, or several with commas.
 * A plain and an HTML version are sent as two versions of one email, not one
   after the other.

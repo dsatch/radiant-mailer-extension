@@ -85,6 +85,20 @@ class TagsTest < ActiveSupport::TestCase
     assert_equal [["Black & white", true]], buttons('<r:mailer:radio name="foo" value="Black &amp; white" />')
   end
 
+  test "checkboxes keep their ticks when the form is shown again" do
+    box = '<r:mailer:checkbox name="news" value="yes" /><r:mailer:checkbox name="terms" value="ok" checked="checked" />'
+    assert_equal [["yes", false], ["ok", true]], buttons(box)
+    posted("news" => "yes", "name" => "Ann")
+    assert_equal [["yes", true], ["ok", false]], buttons(box), "one unticked isn't sent"
+    posted
+    assert_equal [["yes", false], ["ok", true]], buttons(box), "once sent, the form starts again"
+    posted("days" => ["Mon", "Wed"])
+    assert_equal [["Mon", true], ["Tue", false], ["Wed", true]],
+                 buttons(%w[Mon Tue Wed].map { %(<r:mailer:checkbox name="days][" value="#{_1}" />) }.join)
+    posted("news" => "")
+    assert_equal [["", true]], buttons('<r:mailer:checkbox name="news" />')
+  end
+
   def buttons(text) = Nokogiri::HTML5.fragment(render(text)).css("input").map { [_1["value"], _1.key?("checked")] }
 
   test "dates" do
