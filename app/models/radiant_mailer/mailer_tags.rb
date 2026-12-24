@@ -4,7 +4,29 @@ module RadiantMailer
   module MailerTags
     include Radiant::Taggable
 
-    desc %{ All mailer-related tags live inside this one. }
+    desc %{
+      Gives access to the tags for a form that sends an email. It renders nothing itself; use it
+      around the tags below, or join their names to it, as in @<r:mailer:form>@.
+
+      The page, or one above it, needs a page part called @mailer@ that says who the email is
+      from and who receives it. If either is missing, this tag shows what is wrong instead.
+
+      *Usage:*
+
+      <pre><code><r:mailer:form>
+        <r:mailer:text name="name" required="true" />
+        <r:mailer:textarea name="message" />
+        <r:mailer:submit value="Send" />
+      </r:mailer:form></code></pre>
+
+      And in the @mailer@ part:
+
+      <pre><code>subject: From the website
+      from: noreply@example.com
+      redirect_to: /contact/thank-you
+      recipients:
+        - one@example.com</code></pre>
+    }
     tag "mailer" do |tag|
       config, = tag.locals.page.mailer_config_and_page
       if FormMail.valid_config?(config)
@@ -15,11 +37,14 @@ module RadiantMailer
     end
 
     desc %{
-      Will expand if and only if there is an error with the last mail.
+      Renders the contained elements only if the visitor has just sent the form and something
+      was wrong with it. With the @on@ attribute, only if something was wrong with the field of
+      that name.
 
-      If you specify the "on" attribute, it will only expand if there
-      is an error on the named attribute, and will make the error
-      message available to the mailer:error:message tag.}
+      *Usage:*
+
+      <pre><code><r:mailer:if_error [on="name"]><r:message /></r:mailer:if_error></code></pre>
+    }
     tag "mailer:if_error" do |tag|
       if mail = tag.locals.page.last_mail
         if on = tag.attr['on']
@@ -37,10 +62,14 @@ module RadiantMailer
     end
 
     desc %{
-      Will expand if and only if there is NO error with the last mail.
+      Renders the contained elements only if the visitor has just sent the form and nothing was
+      wrong with it. With the @on@ attribute, only if nothing was wrong with the field of that
+      name. Before the form is sent, it renders nothing.
 
-      If you specify the "on" attribute, it will only expand if there
-      is NO error on the named attribute.}
+      *Usage:*
+
+      <pre><code><r:mailer:unless_error [on="name"]>...</r:mailer:unless_error></code></pre>
+    }
     tag "mailer:unless_error" do |tag|
       if mail = tag.locals.page.last_mail
         if on = tag.attr['on']
@@ -55,7 +84,14 @@ module RadiantMailer
       end
     end
 
-    desc %{Outputs the error message.}
+    desc %{
+      Renders what was wrong: the message for the field in the @on@ attribute of
+      @<r:mailer:if_error>@ or, without one, a list of every field with a problem and its message.
+
+      *Usage:*
+
+      <pre><code><r:mailer:if_error on="email">Your email address <r:message /></r:mailer:if_error></code></pre>
+    }
     tag "mailer:if_error:message" do |tag|
       if tag.locals.error_messages
         # The names come from the form; the messages are escaped where they
@@ -68,10 +104,13 @@ module RadiantMailer
     end
 
     desc %{
-      Generates a form for submitting email.
+      Renders a form that sends an email. Put the fields, made with the tags below, and a
+      @<r:mailer:submit />@ button inside it. Its id is @mailer@ unless you give another.
 
-      Usage:
-      <pre><code>  <r:mailer:form>...</r:mailer:form></code></pre>}
+      *Usage:*
+
+      <pre><code><r:mailer:form [id="contact"] [class="name"]>...</r:mailer:form></code></pre>
+    }
     tag "mailer:form" do |tag|
       tag.attr['id'] ||= 'mailer'
       results = []
@@ -94,15 +133,35 @@ module RadiantMailer
     end
 
     desc %{
-      Outputs a bit of javascript that will cause the enclosed content
-      to be displayed when mail is successfully sent.}
+      Renders the contained elements only if the visitor has just sent the form and the email was
+      sent. It isn't seen if the @mailer@ part has a @redirect_to@ page, since they go there
+      instead.
+
+      *Usage:*
+
+      <pre><code><r:mailer:if_success>Thank you for your message.</r:mailer:if_success></code></pre>
+    }
     tag "mailer:if_success" do |tag|
       tag.expand if tag.locals.page.last_mail && tag.locals.page.last_mail.sent?
     end
 
     %w(checkbox date datetime datetime-local email file hidden month number radio range tel text time url week).each do |type|
       desc %{
-        Renders a #{type} input tag for a mailer form. The 'name' attribute is required.}
+        Renders an @<input type="#{type}">@ field for a mailer form. The @name@ attribute is
+        required.
+
+        * @value@ is what the field starts with
+        * @required="true"@ means the form can't be sent without it. It can also be @as_email@, for an email address, or your own message
+        * others such as @class@, @id@, @placeholder@ and @size@ are passed on to the field
+
+        If the form is shown again because of an error, a text field has what the visitor
+        entered. For a question with radio buttons use @<r:mailer:radiogroup>@, which keeps
+        their choice.
+
+        *Usage:*
+
+        <pre><code><r:mailer:#{type} name="field_name" [value="text"] [required="true"] /></code></pre>
+      }
       tag "mailer:#{type}" do |tag|
         raise_error_if_name_missing "mailer:#{type}", tag.attr
         value = (prior_value(tag) || tag.attr['value'])
@@ -112,8 +171,13 @@ module RadiantMailer
     end
 
     desc %{
-      Renders a submit input tag for a mailer form. Specify a 'src' to
-      render as an image submit input tag.}
+      Renders the button that sends a mailer form. Its words are in the @value@ attribute, or
+      else @name@. With @src@, the address of an image, the button is that image.
+
+      *Usage:*
+
+      <pre><code><r:mailer:submit value="Send" [src="/images/send.png"] [class="name"] /></code></pre>
+    }
     tag "mailer:submit" do |tag|
       value = tag.attr['value'] || tag.attr['name']
       tag.attr.merge!("name" => "mailer-form-button")
@@ -127,8 +191,13 @@ module RadiantMailer
     end
 
     desc %{
-      Renders a hidden div containing the contents of the submit_placeholder page part. The
-      div will be shown when a user submits a mailer form.
+      Renders the page part called @submit_placeholder@ in a hidden @div@, which appears when the
+      visitor sends the form. Use it for a note such as "Sending...". Renders nothing if the page
+      has no such part.
+
+      *Usage:*
+
+      <pre><code><r:mailer:submit_placeholder /></code></pre>
     }
     tag "mailer:submit_placeholder" do |tag|
       results = []
@@ -141,8 +210,17 @@ module RadiantMailer
     end
 
     desc %{
-      Renders a @<select>...</select>@ tag for a mailer form.  The 'name' attribute is required.
-      @<r:option />@ tags may be nested inside the tag to automatically generate options.}
+      Renders a drop-down list for a mailer form, with a @<r:option />@ tag for each choice. The
+      @name@ attribute is required. @required@ and others such as @class@ work as on
+      @<r:mailer:text />@.
+
+      *Usage:*
+
+      <pre><code><r:mailer:select name="colour">
+        <r:option value="Red" />
+        <r:option value="Blue" selected="true" />
+      </r:mailer:select></code></pre>
+    }
     tag 'mailer:select' do |tag|
       raise_error_if_name_missing "mailer:select", tag.attr
       tag.locals.parent_tag_name = tag.attr['name']
@@ -154,7 +232,14 @@ module RadiantMailer
     end
 
     desc %{
-      Renders a <textarea>...</textarea> tag for a mailer form. The 'name' attribute is required. }
+      Renders a box for longer text in a mailer form. The @name@ attribute is required. What is
+      between the tags is what it starts with. It has 5 @rows@ and 35 @cols@ unless you give
+      others. @required@ and others such as @class@ work as on @<r:mailer:text />@.
+
+      *Usage:*
+
+      <pre><code><r:mailer:textarea name="message" [rows="5"] [cols="35"] [required="true"]></r:mailer:textarea></code></pre>
+    }
     tag 'mailer:textarea' do |tag|
       raise_error_if_name_missing "mailer:textarea", tag.attr
       result =  [%(<textarea #{mailer_attrs(tag, 'rows' => '5', 'cols' => '35')}>)]
@@ -164,8 +249,17 @@ module RadiantMailer
     end
 
     desc %{
-      Renders a series of @<input type="radio" .../>@ tags for a mailer form.  The 'name' attribute is required.
-      Nested @<r:option />@ tags will generate individual radio buttons with corresponding values. }
+      Groups the radio buttons for one question in a mailer form, with a @<r:option />@ tag for
+      each. The @name@ attribute is required. It renders only what is inside it, so put a label
+      beside each button.
+
+      *Usage:*
+
+      <pre><code><r:mailer:radiogroup name="colour">
+        <label><r:option value="Red" /> Red</label>
+        <label><r:option value="Blue" checked="true" /> Blue</label>
+      </r:mailer:radiogroup></code></pre>
+    }
     tag 'mailer:radiogroup' do |tag|
       raise_error_if_name_missing "mailer:radiogroup", tag.attr
       tag.locals.parent_tag_name = tag.attr['name']
@@ -173,9 +267,15 @@ module RadiantMailer
       tag.expand
     end
 
-    desc %{ Renders an @<option/>@ tag if the parent is a
-      @<r:mailer:select>...</r:mailer:select>@ tag, an @<input type="radio"/>@ tag if
-      the parent is a @<r:mailer:radiogroup>...</r:mailer:radiogroup>@ }
+    desc %{
+      Renders one choice: a line of the list inside @<r:mailer:select>@, or a radio button inside
+      @<r:mailer:radiogroup>@. The choice is in the @value@ attribute, or between the tags. With
+      @selected="true"@ or @checked="true"@ it is the one chosen to begin with.
+
+      *Usage:*
+
+      <pre><code><r:mailer:select name="colour"><r:option value="Red" [selected="true"] /></r:mailer:select></code></pre>
+    }
     tag 'mailer:option' do |tag|
       if tag.locals.parent_tag_type == 'radiogroup'
         tag.attr['name'] ||= tag.locals.parent_tag_name
@@ -193,10 +293,15 @@ module RadiantMailer
     end
 
     desc %{
-      Provides a mechanism to iterate over array datum submitted via a 
-      mailer form. Used in the 'email', 'email_html', and 'mailer' parts to 
-      generate the resulting email. May work OK nested, but this hasn't been 
-      tested.
+      Cycles through a field that was sent with several values, such as a list of names. The
+      @name@ attribute says which. Inside this tag, @<r:mailer:index />@ gives the number of each
+      value, starting at 0, and @<r:mailer:get name="name" />@ gives the value or, if each has
+      fields of its own, its field of that name. For use in the @email@, @email_html@ and @mailer@
+      page parts.
+
+      *Usage:*
+
+      <pre><code><r:mailer:get_each name="guests"><r:mailer:get name="name" /></r:mailer:get_each></code></pre>
     }
     tag 'mailer:get_each' do |tag|
       name = tag.attr['name']
@@ -227,8 +332,14 @@ module RadiantMailer
       result.flatten.join
     end
 
-    desc %{ 
-      Uses @ActionView::Helpers::DateHelper.date_select@ to render three select tags for date selection. 
+    desc %{
+      Renders three drop-down lists, for the year, month and day, in a mailer form. The @name@
+      attribute is required. Options for Rails's @date_select@, such as @start_year@, @end_year@,
+      @order@ and @include_blank@, can be given as attributes.
+
+      *Usage:*
+
+      <pre><code><r:mailer:date_select name="arrival" [order="day,month,year"] [start_year="2026"] [include_blank="true"] /></code></pre>
     }
     tag 'mailer:date_select' do |tag|
       raise_error_if_name_missing "mailer:date_select", tag.attr
@@ -254,10 +365,13 @@ module RadiantMailer
     end
 
     desc %{
-      Renders the value of a datum submitted via a mailer form.  Used in the 
-      'email', 'email_html', and 'mailer' parts to generate the resulting email.
-      When used within mailer:get_each it defaults to getting elements within 
-      that array. 
+      Renders what the visitor entered in the field named in the @name@ attribute. For a file, it
+      is the file's name. Without a @name@ it lists everything that was sent. Use it in the
+      @email@, @email_html@ and @mailer@ page parts to write the email.
+
+      *Usage:*
+
+      <pre><code><r:mailer:get name="field_name" /></code></pre>
     }
 
     tag 'mailer:get' do |tag|
@@ -278,17 +392,25 @@ module RadiantMailer
     end
 
     desc %{
-      For use within a mailer:get_each to output the index/key for each element 
-      of the hash. 
+      Renders the number of the current value inside @<r:mailer:get_each>@, starting at 0, or its
+      name if the values have names.
+
+      *Usage:*
+
+      <pre><code><r:mailer:get_each name="guests"><r:mailer:index />: <r:mailer:get name="name" /></r:mailer:get_each></code></pre>
     }
     tag 'mailer:index' do |tag|
       h(tag.locals.mailer_key)
     end
 
     desc %{
-      Renders the contained block if a named datum was submitted via a mailer 
-      form.  Used in the 'email', 'email_html' and 'mailer' parts to generate 
-      the resulting email.
+      Renders the contained elements only if the field named in the @name@ attribute was sent
+      with the form. A text field left blank still counts as sent. With @equals@, only if it had
+      exactly that value. For use in the @email@, @email_html@ and @mailer@ page parts.
+
+      *Usage:*
+
+      <pre><code><r:mailer:if_value name="field_name" [equals="value"]>...</r:mailer:if_value></code></pre>
     }
     tag 'mailer:if_value' do |tag|
       name = tag.attr['name']
@@ -298,9 +420,13 @@ module RadiantMailer
     end
 
     desc %{
-      Renders the contained block unless a named datum was submitted via a mailer 
-      form.  Used in the 'email', 'email_html' and 'mailer' parts to generate 
-      the resulting email.
+      Renders the contained elements unless the field named in the @name@ attribute was sent with
+      the form or, with @equals@, unless it had exactly that value. For use in the @email@,
+      @email_html@ and @mailer@ page parts.
+
+      *Usage:*
+
+      <pre><code><r:mailer:unless_value name="field_name" [equals="value"]>...</r:mailer:unless_value></code></pre>
     }
     tag 'mailer:unless_value' do |tag|
       name = tag.attr['name']
