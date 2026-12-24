@@ -264,3 +264,11 @@ isn't included.
 
     bundle install
     bundle exec rake
+
+## Acknowledgements
+
+Nathaniel Talbott, Sean Cribbs and Matt McCray wrote the original. Benny Degezelle, Andrew vonderLuft, Jason Taylor, Michael Stalker, Istvan Hoka, Glenn Murray, John Muhl, Jason Stirk, Cristi Duma, Jim Gay and others worked on it after that. Rails 8 version by Dean Satchell.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
